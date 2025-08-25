@@ -1,0 +1,190 @@
+//backend
+
+transactionController.js
+
+const transactionModel=require('../Models/transactionModel')
+const moment=require('moment');
+
+const getAllTransaction=async (req,res) => {
+  try{
+    const{frequency,selectedDate,type}=req.body;
+    const transactions = await transactionModel.find({
+      ...(frequency !== "custom"
+        ? {
+            date: {
+              $gt: moment().subtract(Number(frequency), "d").toDate(),
+            },
+          }
+        : {
+            date: {
+              $gte: selectedDate[0],
+              $lte: selectedDate[1],
+            },
+          }),
+      userid: req.body._userid,
+      ...(type !== "all" && { type }),
+    });
+    res.status(200).json(transactions);
+  } catch (error) {
+    console.log(error);
+    res.status(500).json(erorr);
+  }
+};
+
+const deleteTransaction = async (req, res) => {
+  try {
+    await transactionModel.findOneAndDelete({ _id: req.body.transactionId });
+    res.status(200).send("Transaction Deleted!");
+  } catch (error) {
+    console.log(error);
+    res.status(500).json(error);
+  }
+};
+const editTransaction = async (req, res) => {
+  try {
+    await transactionModel.findOneAndUpdate(
+      { _id: req.body.transacationId },
+      req.body.payload
+    );
+    res.status(200).send("Edit SUccessfully");
+  } catch (error) {
+    console.log(error);
+    res.status(500).json(error);
+  }
+};
+
+const addTransaction = async (req, res) => {
+  try {
+    // const newion = new transectionModel(req.body);
+    const newTransaction = new transactionModel(req.body);
+    await newTransaction.save();
+    res.status(201).send("Transaction Created");
+  } catch (error) {
+    console.log(error);
+    res.status(500).json(error);
+  }
+};
+
+module.exports = {
+  getAllTransaction,
+  addTransaction,
+  editTransaction,
+  deleteTransaction,
+};
+  
+
+  transactionRoutes.js
+
+const express = require("express");
+//const auth = require("../Utilities/auth");
+const {
+  addTransaction,
+  getAllTransaction,
+  editTransaction,
+  deleteTransaction,
+} = require('../Controllers/transactionController');
+
+
+//router object
+const router = express.Router();
+
+//routes
+//add transaction POST MEthod
+router.post("/add-trans",addTransaction);
+
+//Edit transaction POST MEthod
+router.post("/edit-trans", editTransaction);
+
+//Delete transaction POST MEthod
+router.post("/delete-trans", deleteTransaction);
+
+//get transactions
+router.post("/get-trans", getAllTransaction);
+
+module.exports = router;
+
+transactionModel.js
+
+//const moment= require('moment');
+const mongoose = require('mongoose');
+
+const transactionSchema = new mongoose.Schema(
+  {
+    userid: {
+  
+    type:String,
+    required: true,
+  },
+    amount: {
+      type: Number,
+      required: [true, "amount is required"],
+      //min: 0,
+    },
+    type: {
+      type: String,
+      //enum: ['credit', 'debit'], // credit = income, debit = expense
+      required: [true, "type is required"],
+    },
+    category: {
+      type: String,
+      required: [true, "category is required"],
+    },
+    refrence: {
+      type: String,
+    },
+    description: {
+      type: String,
+      required: [true, "desc is required"],
+    },
+    date: {
+      type: Date,
+      required: [true, "date is required"],
+    },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model("transactionModel", transactionSchema);
+
+
+Server.js
+
+require('dotenv').config();
+//basic requirements
+const express = require('express');
+const cors = require('cors');
+const mongoose = require('mongoose');
+const app = express();
+const morgan=require('morgan');
+const port = process.env.PORT || 3009;
+const router=require('./Routes/authRoutes');
+
+//middle ware section
+
+
+app.use(morgan('dev'));
+app.use(express.json());
+app.use(cors());
+
+//user route
+app.use('/auth',router);
+
+//protected route
+//app.use('/protected',require('./Routes/protectedRoutes'))
+
+//transaction route
+app.use('/transaction',require('./Routes/transactionRoutes'))
+
+app.get('/',(req,res)=>
+{
+    res.send('Server Started for finance manager');
+})
+
+
+//mongoose connectivity
+mongoose.connect(process.env.MONGO_URL).then(()=>{console.log("connected to mongo db")}).catch((error)=>{console.log(`${error}`)});
+
+//server connection
+app.listen(port,console.log(`Server running on the port ${port}`))
+
+

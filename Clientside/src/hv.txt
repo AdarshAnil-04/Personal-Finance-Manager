@@ -1,0 +1,185 @@
+Login.jsx
+import React, { useState, useEffect } from 'react';
+import { Form, Input, message } from 'antd';
+import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import Spinner from '../components/Spinner';
+
+const Login = () => {
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+
+  const submitHandler = async (values) => {
+    try {
+      setLoading(true);
+      const { data } = await axios.post('http://localhost:3000/auth/login', values);
+
+      setLoading(false);
+      message.success('Logged Successfully');
+
+      // Store user info + token
+      localStorage.setItem(
+        'user',
+        JSON.stringify({
+          ...data.user, // assuming your backend sends user info inside data.user
+          token: data.token, // JWT token
+          password: '', // remove password for safety
+        })
+      );
+
+      navigate('/');
+    } catch (error) {
+      setLoading(false);
+      message.error('Something went wrong, login failed');
+    }
+  };
+
+  useEffect(() => {
+    if (localStorage.getItem('user')) {
+      navigate('/');
+    }
+  }, [navigate]);
+
+  return (
+    <div className='register_page'>
+      {loading && <Spinner />}
+      <Form layout='vertical' onFinish={submitHandler}>
+        <h1>Login Form</h1>
+
+        <Form.Item label="Email" name="email">
+          <Input type='email' />
+        </Form.Item>
+
+        <Form.Item label="Password" name="password">
+          <Input type='password' />
+        </Form.Item>
+
+        <div className='d-flex justify-content-between'>
+          <Link to='/register'>Not a User? Click Here to Register</Link>
+          <button className='btn btn-primary'>Login</button>
+        </div>
+      </Form>
+    </div>
+  );
+};
+
+export default Login;
+
+
+
+//Homepage.jsx
+
+import React, { useState } from "react";
+import Layout from "./../components/layouts/Layout";
+import { Form, Input, message, Modal, Select } from "antd";
+import axios from "axios";
+import Spinner from "../components/Spinner";
+
+const HomePage = () => {
+  const [showModal, setShowModal] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  //form handling
+  const handleSubmit = async (values) => {
+    console.log(values);
+    try {
+      const user = JSON.parse(localStorage.getItem("user"));
+      const token = user?.token; // get JWT from localStorage
+
+      if (!token) {
+        message.error("No token found, please login again");
+        return;
+      }
+
+      setLoading(true);
+
+      await axios.post(
+        "http://localhost:3000/transaction/add-trans",
+        { ...values, userid: user._id }, // keep structure same
+        {
+          headers: {
+            Authorization: `Bearer ${token}`, // send JWT
+          },
+        }
+      );
+
+      message.success("Transaction Added Successfully");
+      setShowModal(false);
+    } catch (error) {
+      console.log(error.response?.data || error.message);
+      setLoading(false);
+      message.error("Failed to add transaction");
+    }
+  };
+
+  return (
+    <Layout>
+      {loading && <Spinner />}
+      <div className="filters">
+        <div>range filters</div>
+        <div>
+          <button
+            className="btn btn-primary"
+            onClick={() => setShowModal(true)}
+          >
+            Add New
+          </button>
+        </div>
+      </div>
+      <div className="content"></div>
+      <Modal
+        title="Add New Transaction"
+        open={showModal}
+        onCancel={() => setShowModal(false)}
+        footer={false}
+      >
+        <Form layout="vertical" onFinish={handleSubmit}>
+          <Form.Item label="Amount" name="amount">
+            <Input type="text" />
+          </Form.Item>
+
+          <Form.Item label="Type" name="type">
+            <Select>
+              <Select.Option value="income">Income</Select.Option>
+              <Select.Option value="expense">Expense</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item label="Category" name="category">
+            <Select>
+              <Select.Option value="salary">Salary</Select.Option>
+              <Select.Option value="tip">Tip</Select.Option>
+              <Select.Option value="project">Project</Select.Option>
+              <Select.Option value="food">Food</Select.Option>
+              <Select.Option value="movie">Movie</Select.Option>
+              <Select.Option value="bills">Bills</Select.Option>
+              <Select.Option value="medical">Medical</Select.Option>
+              <Select.Option value="fee">Fee</Select.Option>
+              <Select.Option value="tax">Tax</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item label="Date" name="date">
+            <Input type="date" />
+          </Form.Item>
+
+          <Form.Item label="Refrence" name="refrence">
+            <Input type="text" />
+          </Form.Item>
+
+          <Form.Item label="Description" name="description">
+            <Input type="text" />
+          </Form.Item>
+
+          <div className="d-flex justify-content-end">
+            <button type="submit" className="btn btn-primary">
+              SAVE
+            </button>
+          </div>
+        </Form>
+      </Modal>
+    </Layout>
+  );
+};
+
+export default HomePage;
